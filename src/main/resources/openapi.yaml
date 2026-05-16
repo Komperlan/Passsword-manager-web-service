@@ -1,0 +1,328 @@
+openapi: 3.0.3
+info:
+  title: Password Manager Web Service
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is alive
+  /api/v1/passwords:
+    get:
+      summary: List and search password entries
+      parameters:
+        - in: query
+          name: query
+          schema:
+            type: string
+        - in: query
+          name: match
+          schema:
+            type: string
+            enum: [partial, exact]
+            default: partial
+        - in: query
+          name: field
+          schema:
+            type: string
+            enum: [all, service, username, url, notes]
+            default: all
+      responses:
+        '200':
+          description: Password entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PasswordEntry'
+        '400':
+          description: Invalid search params
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Create a password entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePasswordRequest'
+      responses:
+        '201':
+          description: Created entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordEntry'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/passwords/{id}:
+    get:
+      summary: Get password entry by id
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Password entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordEntry'
+        '400':
+          description: Invalid entry id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Entry not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      summary: Update password entry
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePasswordRequest'
+      responses:
+        '200':
+          description: Updated entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordEntry'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Entry not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete password entry
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '204':
+          description: Entry deleted
+        '400':
+          description: Invalid entry id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Entry not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/passwords/{id}/history:
+    get:
+      summary: Get password change history
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Password history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PasswordHistory'
+        '400':
+          description: Invalid entry id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Entry not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/passwords/import:
+    post:
+      summary: Import entries from CSV
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+      responses:
+        '201':
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResponse'
+        '400':
+          description: Invalid CSV
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/passwords/export:
+    get:
+      summary: Export entries to CSV
+      responses:
+        '200':
+          description: CSV export
+          content:
+            text/csv:
+              schema:
+                type: string
+  /api/v1/passwords/stats:
+    get:
+      summary: Get password statistics
+      parameters:
+        - in: query
+          name: oldestLimit
+          schema:
+            type: integer
+            default: 5
+      responses:
+        '200':
+          description: Password statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsResponse'
+        '400':
+          description: Invalid params
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  parameters:
+    EntryId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    CreatePasswordRequest:
+      type: object
+      required: [service, username, password]
+      properties:
+        service:
+          type: string
+        username:
+          type: string
+        password:
+          type: string
+        url:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+    UpdatePasswordRequest:
+      allOf:
+        - $ref: '#/components/schemas/CreatePasswordRequest'
+    PasswordEntry:
+      allOf:
+        - $ref: '#/components/schemas/CreatePasswordRequest'
+        - type: object
+          required: [id, createdAt, updatedAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    PasswordHistory:
+      type: object
+      required: [id, entryId, oldPassword, newPassword, changedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        entryId:
+          type: string
+          format: uuid
+        oldPassword:
+          type: string
+        newPassword:
+          type: string
+        changedAt:
+          type: string
+          format: date-time
+    ImportResponse:
+      type: object
+      required: [imported, entries]
+      properties:
+        imported:
+          type: integer
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PasswordEntry'
+    OldPasswordEntry:
+      type: object
+      required: [id, service, username, lastChangedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        service:
+          type: string
+        username:
+          type: string
+        lastChangedAt:
+          type: string
+          format: date-time
+    StatsResponse:
+      type: object
+      required: [totalEntries, uniquePasswordValues, reusedPasswordValues, entriesWithReusedPasswords, oldestPasswords]
+      properties:
+        totalEntries:
+          type: integer
+        uniquePasswordValues:
+          type: integer
+        reusedPasswordValues:
+          type: integer
+        entriesWithReusedPasswords:
+          type: integer
+        oldestPasswords:
+          type: array
+          items:
+            $ref: '#/components/schemas/OldPasswordEntry'
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string

@@ -1,0 +1,8 @@
+.bsp/
+.idea/
+.metals/
+.scala-build/
+target/
+data/
+*.log
+*.class
